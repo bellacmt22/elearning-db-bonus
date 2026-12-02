@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>elearning_db — Interactive Web Interface</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1020px; margin: 28px auto; padding: 0 16px; background: #f8fafc; color: #1e293b; }
+        h1 { margin-bottom: 6px; color: #0f172a; }
+        .subtitle { color: #64748b; margin-top: 0; margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 18px; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+        .card { background: #fff; padding: 18px 20px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom: 20px; }
+        .stats { display: flex; flex-wrap: wrap; gap: 12px; }
+        .stat-box { flex: 1; min-width: 140px; background: #f1f5f9; padding: 12px; border-radius: 8px; text-align: center; }
+        .stat-num { font-size: 22px; font-weight: bold; color: #2563eb; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; }
+        th { background: #f1f5f9; }
+        select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; margin-right: 6px; font-size: 14px; }
+        button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+        button:hover { background: #1d4ed8; }
+        button.secondary { background: #0f766e; }
+        button.secondary:hover { background: #115e59; }
+        button.danger { background: #dc2626; padding: 6px 10px; font-size: 12px; }
+        button.danger:hover { background: #b91c1c; }
+        button.small { padding: 6px 10px; font-size: 12px; }
+        .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+        .completed { background: #dcfce7; color: #166534; }
+        .progress { background: #fef9c3; color: #854d0e; }
+        .flash { background: #eff6ff; border-left: 4px solid #2563eb; color: #1e3a8a; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+        .inline-form { display: inline; }
+    </style>
+</head>
+<body>
+    <h1>Bella Chan's E-Learning Platform Web Interface</h1>
+    <p class="subtitle">Connected to MySQL database <code>elearning_db</code> (Flask + MySQL Connector)</p>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="flash">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <h2>Live Table Row Counts</h2>
+        <div class="stats">
+            {% for tbl, cnt in counts.items() %}
+            <div class="stat-box">
+                <div><code>{{ tbl }}</code></div>
+                <div class="stat-num">{{ cnt }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Category Performance Summary (SQL View: <code>category_course_summary</code>)</h2>
+        <table>
+            <tr>
+                <th>Category ID</th>
+                <th>Category Name</th>
+                <th>Total Courses</th>
+                <th>Average Price</th>
+                <th>Average Rating</th>
+            </tr>
+            {% for row in category_summary %}
+            <tr>
+                <td>{{ row.category_id }}</td>
+                <td>{{ row.category_name }}</td>
+                <td>{{ row.total_courses }}</td>
+                <td>${{ "%.2f"|format(row.avg_price or 0) }}</td>
+                <td>{{ "%.2f"|format(row.avg_rating or 0) }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Course Catalog &amp; Stored Procedure Filter (<code>GetCoursesByCategory</code>)</h2>
+        <form method="GET" action="/">
+            <label for="category">Category:</label>
+            <select name="category" id="category">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Filter Category</button>
+            <a href="/?top_rated=1"><button type="button" class="secondary">Rating &ge; 4.5</button></a>
+            <a href="/"><button type="button" class="small" style="background:#64748b;">Reset</button></a>
+        </form>
+
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Course Title</th>
+                <th>Category</th>
+                <th>Instructor</th>
+                <th>Price</th>
+                <th>Rating</th>
+            </tr>
+            {% for c in courses %}
+            <tr>
+                <td>{{ c.course_id }}</td>
+                <td>{{ c.title }}</td>
+                <td>{{ c.category_name }}</td>
+                <td>{{ c.instructor_name }}</td>
+                <td>${{ "%.2f"|format(c.price) }}</td>
+                <td>{{ "%.2f"|format(c.rating) }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Student Enrollments (CRUD: Create, Update Status, Delete)</h2>
+        <form method="POST" action="/enroll">
+            <select name="student_id" required>
+                {% for s in students %}
+                <option value="{{ s.student_id }}">{{ s.first_name }} {{ s.last_name }}</option>
+                {% endfor %}
+            </select>
+            <select name="course_id" required>
+                {% for c in all_courses %}
+                <option value="{{ c.course_id }}">{{ c.title }}</option>
+                {% endfor %}
+            </select>
+            <select name="completion_status">
+                <option value="In Progress">In Progress</option>
+                <option value="Completed">Completed</option>
+            </select>
+            <button type="submit">Enroll Student</button>
+        </form>
+
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Student</th>
+                <th>Course</th>
+                <th>Status</th>
+                <th>Enrolled At</th>
+                <th>Actions</th>
+            </tr>
+            {% for e in enrollments %}
+            <tr>
+                <td>{{ e.enrollment_id }}</td>
+                <td>{{ e.student_name }}</td>
+                <td>{{ e.course_title }}</td>
+                <td>
+                    {% if e.completion_status == 'Completed' %}
+                        <span class="badge completed">Completed</span>
+                    {% else %}
+                        <span class="badge progress">{{ e.completion_status }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ e.enrolled_at }}</td>
+                <td>
+                    <form class="inline-form" method="POST" action="/toggle-status/{{ e.enrollment_id }}">
+                        <button type="submit" class="small secondary">Toggle Status</button>
+                    </form>
+                    <form class="inline-form" method="POST" action="/delete-enrollment/{{ e.enrollment_id }}">
+                        <button type="submit" class="danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+</body>
+</html>

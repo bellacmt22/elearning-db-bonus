@@ -169,3 +169,111 @@
     </div>
 </body>
 </html>
+
+<!-- Analytical Visualizations Section -->
+<div class="card" style="background: #fff; padding: 20px; border-radius: 10px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+    <h2 style="margin-top: 0;">Platform Analytics & Visualizations</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: center;">
+        <div>
+            <h4 style="text-align: center; margin-bottom: 10px;">Courses by Category</h4>
+            <canvas id="categoryChart"></canvas>
+        </div>
+        <div style="max-width: 300px; margin: 0 auto;">
+            <h4 style="text-align: center; margin-bottom: 10px;">Enrollment Completion Status</h4>
+            <canvas id="enrollmentChart"></canvas>
+        </div>
+        <div>
+            <h4 style="text-align: center; margin-bottom: 10px;">Top 5 Instructors (by Courses)</h4>
+            <canvas id="instructorChart"></canvas>
+        </div>
+        <div>
+            <h4 style="text-align: center; margin-bottom: 10px;">Enrollment Completion by Category</h4>
+            <canvas id="categoryCompletionChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+<script>
+    // 1. Courses by Category (Bar)
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ cat_chart_data | map(attribute='category_name') | list | tojson }},
+            datasets: [{
+                label: 'Total Courses',
+                data: {{ cat_chart_data | map(attribute='total_courses') | list | tojson }},
+                backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6'],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+
+    // 2. Enrollment Status (Doughnut)
+    new Chart(document.getElementById('enrollmentChart'), {
+        type: 'doughnut',
+        data: {
+            labels: {{ enroll_chart_data | map(attribute='completion_status') | list | tojson }},
+            datasets: [{
+                data: {{ enroll_chart_data | map(attribute='count') | list | tojson }},
+                backgroundColor: ['#10b981', '#3b82f6', '#ef4444']
+            }]
+        },
+        options: { responsive: true }
+    });
+
+    // 3. Top 5 Instructors (Horizontal Bar)
+    new Chart(document.getElementById('instructorChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ inst_chart_data | map(attribute='instructor_name') | list | tojson }},
+            datasets: [{
+                label: 'Courses Taught',
+                data: {{ inst_chart_data | map(attribute='course_count') | list | tojson }},
+                backgroundColor: '#0ea5e9',
+                borderRadius: 6
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+
+
+    const catCompletionData = {{ cat_completion_data | tojson }};
+const completionCtx = document.getElementById('categoryCompletionChart').getContext('2d');
+
+new Chart(completionCtx, {
+    type: 'bar',
+    data: {
+        labels: catCompletionData.map(item => item.category_name),
+        datasets: [
+            {
+                label: 'Completed',
+                data: catCompletionData.map(item => item.completed_count),
+                backgroundColor: '#3b82f6'
+            },
+            {
+                label: 'In Progress',
+                data: catCompletionData.map(item => item.in_progress_count),
+                backgroundColor: '#10b981'
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true }
+        }
+    }
+});
+</script>

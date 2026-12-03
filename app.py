@@ -95,6 +95,48 @@ def index():
         cursor.execute(f"SELECT COUNT(*) AS cnt FROM {tbl};")
         counts[tbl] = cursor.fetchone()["cnt"]
 
+    # 6. Chart queries (run BEFORE closing cursor/conn)
+    cursor.execute("SELECT category_name, total_courses FROM category_course_summary")
+    cat_chart_data = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT completion_status, COUNT(*) AS count
+        FROM enrollments
+        GROUP BY completion_status
+    """)
+    enroll_chart_data = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT i.instructor_name, COUNT(c.course_id) AS course_count
+        FROM instructors i
+        JOIN courses c ON i.instructor_id = c.instructor_id
+        GROUP BY i.instructor_id, i.instructor_name
+        ORDER BY course_count DESC
+        LIMIT 5
+    """)
+    inst_chart_data = cursor.fetchall()
+
+    # 4. Enrollment completion breakdown by category (Chart 4)
+    cursor.execute("""
+            SELECT cat.category_name,
+                   COALESCE(SUM(CASE WHEN e.completion_status = 'Completed' THEN 1 ELSE 0 END), 0) AS completed_count,
+                   COALESCE(SUM(CASE WHEN e.completion_status = 'In Progress' THEN 1 ELSE 0 END), 0) AS in_progress_count
+            FROM categories cat
+            LEFT JOIN courses c ON cat.category_id = c.category_id
+            LEFT JOIN enrollments e ON c.course_id = e.course_id
+            GROUP BY cat.category_id, cat.category_name
+            ORDER BY cat.category_id;
+        """)
+    cat_completion_rows = cursor.fetchall()
+    cat_completion_data = [
+        {
+            "category_name": row["category_name"],
+            "completed_count": int(row["completed_count"] or 0),
+            "in_progress_count": int(row["in_progress_count"] or 0),
+        }
+        for row in cat_completion_rows
+    ]
+
     cursor.close()
     conn.close()
 
@@ -109,6 +151,10 @@ def index():
         all_courses=all_courses,
         enrollments=enrollments,
         counts=counts,
+        cat_chart_data=cat_chart_data,
+        enroll_chart_data=enroll_chart_data,
+        inst_chart_data=inst_chart_data,
+        cat_completion_data=cat_completion_data,
     )
 
 
